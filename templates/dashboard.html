@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>signa - Recognition</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
+    <!-- Apply animation immediately if coming from login (before content renders) -->
+    <script>
+        if (sessionStorage.getItem('fromLogin') === 'true') {
+            document.write('<style>body { animation: slideInRight 0.8s cubic-bezier(0.645, 0.045, 0.355, 1) forwards; }</style>');
+            sessionStorage.removeItem('fromLogin');
+        }
+    </script>
+</head>
+<body class="dashboard-page">
+    <!-- Welcome transition removed; direct login now goes to dashboard. -->
+
+    <div class="dashboard-wrapper">
+
+        <!-- ===== SIDEBAR ===== -->
+        <aside class="sidebar">
+            <!-- Brand -->
+            <div class="sidebar-brand">
+                <img src="{{ url_for('static', filename='signa-logo.png') }}" alt="Signa Logo" class="sidebar-logo">
+                <span class="brand-tagline">Where signs become speech.</span>
+            </div>
+
+            <!-- Nav -->
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item active">
+                    <i class="fa-solid fa-video"></i>
+                    <span data-translate="live">Live</span>
+                </a>
+                <a href="/creator" class="nav-item">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span data-translate="creator-mode">Creator Mode</span>
+                </a>
+                <button id="cameraBtn" class="nav-item btn-camera">
+                    <i class="fa-solid fa-camera"></i>
+                    <span data-translate="camera">Camera</span>
+                </button>
+                <button id="siteLanguageBtn" class="nav-item btn-language">
+                    <i class="fa-solid fa-globe"></i>
+                    <span data-translate="site-language">Site Language</span>
+                </button>
+            </nav>
+
+            <!-- Bottom -->
+            <div class="sidebar-bottom">
+                <a href="/account" class="nav-item">
+                    <i class="fa-solid fa-user"></i>
+                    <span data-translate="account">Account</span>
+                </a>
+                <a href="/logout" class="nav-item" style="color:#dc3545;">
+                    <i class="fa-solid fa-arrow-right-from-bracket" style="color:#dc3545;"></i>
+                    <span data-translate="sign-out">Sign Out</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- ===== MAIN CONTENT ===== -->
+        <div class="dashboard-container">
+
+            <!-- Page Header -->
+            <div class="page-header">
+                <h1 data-translate="live-recognition">Live Recognition</h1>
+            </div>
+
+            <!-- Main Grid -->
+            <div class="main-content">
+
+                <!-- LEFT COLUMN -->
+                <div class="left-col">
+
+                    <!-- Camera -->
+                    <div class="camera-section">
+                        <div class="camera-wrapper">
+                            <video id="video" autoplay playsinline></video>
+                            <canvas id="canvas" style="display:none;"></canvas>
+
+                            <div class="camera-badge offline">
+                                <span class="live-dot"></span>
+                                <span class="badge-text">OFFLINE</span>
+                            </div>
+
+                            <div class="camera-bottom-bar">
+                                <span class="detecting-dot"></span>
+                                <span class="detecting-label">Detecting...</span>
+                                <div class="waveform">
+                                    <span></span><span></span><span></span><span></span><span></span>
+                                    <span></span><span></span><span></span><span></span><span></span>
+                                    <span></span><span></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Controls -->
+                        <div class="controls">
+                            <button id="startBtn" class="btn-start">
+                                <i class="fa-solid fa-play"></i> <span data-translate="start-signing">Start Signing</span>
+                            </button>
+                            <button id="stopBtn" class="btn-outline-ctrl" disabled>
+                                <i class="fa-solid fa-pause"></i> <span data-translate="pause-camera">Pause Camera</span>
+                            </button>
+                            <button id="clearBtn" class="btn-outline-ctrl">
+                                <i class="fa-solid fa-trash-can"></i> <span data-translate="clear-conversation">Clear Conversation</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Recent Signs -->
+                    <div class="recent-signs-section">
+                        <div class="recent-signs-header">
+                            <h3 data-translate="recent-signs">Recent Signs</h3>
+                        </div>
+                        <div class="history-list" id="historyList">
+                            <p class="no-signs-msg" data-translate="no-signs">No signs detected yet</p>
+                        </div>
+                    </div>
+
+                </div><!-- /left-col -->
+
+                <!-- RIGHT COLUMN -->
+                <div class="right-col">
+
+                    <!-- Current Sign -->
+                    <div class="result-box">
+                        <h3 data-translate="current-sign">Current Sign</h3>
+                        <div class="current-sign-card" id="currentSign">
+                            <div class="sign-info">
+                                <div class="sign-text" data-translate="waiting">Waiting...</div>
+                            </div>
+                            <div class="sign-confidence" id="confidence">0%</div>
+                        </div>
+                    </div>
+
+                    <!-- Audio Control -->
+                    <div class="result-box">
+                        <h3 data-translate="audio-control">Audio Control</h3>
+                        <div class="audio-controls">
+                            <button id="speakBtn" class="btn-speak" disabled>
+                                <i class="fa-solid fa-volume-high"></i> <span data-translate="speak-last-sign">Speak Last Sign</span>
+                            </button>
+                            <button id="autoSpeakToggle" class="btn-auto-speak auto-speak-on">
+                                <i class="fa-solid fa-volume-high"></i> <span data-translate="auto-speak">Auto Speak: ON</span>
+                            </button>
+                        </div>
+
+                        <select id="voiceSelect" class="voice-select language-select">
+                            <option value="en">🌐 English (US)</option>
+                            <option value="ar">🌐 العربية (Arabic)</option>
+                            <option value="fr">🌐 French</option>
+                            <option value="es">🌐 Spanish</option>
+                        </select>
+                    </div>
+
+                    <!-- Alphabet Mode -->
+                    <div class="result-box">
+                        <h3><i class="fa-solid fa-spell-check"></i> Alphabet Mode</h3>
+                        <div class="alphabet-controls">
+                            <button id="alphabetModeToggle" class="btn-alphabet-mode alphabet-mode-off">
+                                <i class="fa-solid fa-keyboard"></i> <span>Alphabet Mode: OFF</span>
+                            </button>
+                            <div id="alphabetBuffer" class="alphabet-buffer" style="display: none;">
+                                <div class="buffer-label">Letters:</div>
+                                <div class="buffer-display" id="bufferDisplay"></div>
+                                <button id="clearAlphabetBtn" class="btn-clear-alphabet">
+                                    <i class="fa-solid fa-eraser"></i> Clear Letters
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tip-item">
+        <div style="
+            background: rgba(80, 165, 255, 0.052);
+            border: 1px solid rgba(0, 123, 255, 0.266);
+            border-radius: 12px;
+            padding: 12px 16px;
+        ">   <i class="fa-regular fa-lightbulb tip-icon"></i>
+            <span class="tip-text">
+                <b>Make sure your hands are clearly visible and well-lit for the best recognition.</b>
+                <br><br>
+            🔹 <b>Alphabet Mode OFF:</b> Each word is spoken only once. Use <b>Speak Last Sign</b> to hear it again.
+            <br><br>
+
+            🔹 <b>Alphabet Mode ON:</b> Hold a sign for more than 1 second to repeat the same letter.
+        </div>
+    </span>
+</div>
+
+</div>
+                </div><!-- /right-col -->
+
+            </div><!-- /main-content -->
+        </div><!-- /dashboard-container -->
+    </div><!-- /dashboard-wrapper -->
+
+    <!-- Camera Selection Modal -->
+    <div id="cameraModal" class="camera-modal">
+        <div class="camera-modal-content">
+            <div class="camera-modal-header">
+                <h2><i class="fa-solid fa-video"></i> <span data-translate="select-camera">Select Camera</span></h2>
+                <button class="camera-modal-close" id="cameraSelectorClose" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="camera-modal-body">
+                <div id="cameraList" class="camera-list">
+                    <div class="loading">
+                        <i class="fa-solid fa-spinner"></i> Loading cameras...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Site Language Modal -->
+    <div id="siteLanguageModal" class="camera-modal">
+        <div class="camera-modal-content">
+            <div class="camera-modal-header">
+                <h2><i class="fa-solid fa-globe"></i> Site Language</h2>
+                <button class="camera-modal-close" id="siteLanguageClose" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="camera-modal-body">
+                <div class="language-options">
+                    <button class="language-option" data-lang="en">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">English</span>
+                    </button>
+                    <button class="language-option" data-lang="ar">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">العربية</span>
+                    </button>
+                    <button class="language-option" data-lang="fr">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">Français</span>
+                    </button>
+                    <button class="language-option" data-lang="es">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">Español</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="{{ url_for('static', filename='camera-selector.js') }}"></script>
+    <script src="{{ url_for('static', filename='detection.js') }}"></script>
+    <script src="{{ url_for('static', filename='alphabet_mode.js') }}"></script>
+
+    <!-- Site Language Handler -->
+    <script>
+        // Site language translations
+        const translations = {
+            en: {
+                'live': 'Live',
+                'creator-mode': 'Creator Mode',
+                'camera': 'Camera',
+                'site-language': 'Site Language',
+                'account': 'Account',
+                'sign-out': 'Sign Out',
+                'live-recognition': 'Live Recognition',
+                'current-sign': 'Current Sign',
+                'waiting': 'Waiting...',
+                'audio-control': 'Audio Control',
+                'speak-last-sign': 'Speak Last Sign',
+                'auto-speak': 'Auto Speak',
+                'recent-signs': 'Recent Signs',
+                'no-signs': 'No signs detected yet',
+                'start-signing': 'Start Signing',
+                'pause-camera': 'Pause Camera',
+                'clear-conversation': 'Clear Conversation',
+                'tips': 'Tips',
+                'tip-text': 'Make sure your hands are clearly visible and well-lit for the best recognition.',
+                'select-camera': 'Select Camera'
+            },
+            ar: {
+                'live': 'مباشر',
+                'creator-mode': 'وضع المبدع',
+                'camera': 'الكاميرا',
+                'site-language': 'لغة الموقع',
+                'account': 'الحساب',
+                'sign-out': 'تسجيل الخروج',
+                'live-recognition': 'التعرف المباشر',
+                'current-sign': 'الإشارة الحالية',
+                'waiting': 'جاري الانتظار...',
+                'audio-control': 'التحكم بالصوت',
+                'speak-last-sign': 'نطق آخر إشارة',
+                'auto-speak': 'النطق التلقائي',
+                'recent-signs': 'الإشارات الأخيرة',
+                'no-signs': 'لم يتم الكشف عن أي إشارات بعد',
+                'start-signing': 'ابدأ التوقيع',
+                'pause-camera': 'إيقاف الكاميرا',
+                'clear-conversation': 'مسح المحادثة',
+                'tips': 'نصائح',
+                'tip-text': 'تأكد من أن يديك مرئية بوضوح وإضاءة جيدة للحصول على أفضل تعرف.',
+                'select-camera': 'اختر الكاميرا'
+            },
+            fr: {
+                'live': 'En Direct',
+                'creator-mode': 'Mode Créateur',
+                'camera': 'Caméra',
+                'site-language': 'Langue du Site',
+                'account': 'Compte',
+                'sign-out': 'Déconnexion',
+                'live-recognition': 'Reconnaissance en Direct',
+                'current-sign': 'Signe Actuel',
+                'waiting': 'En attente...',
+                'audio-control': 'Contrôle Audio',
+                'speak-last-sign': 'Parler du Dernier Signe',
+                'auto-speak': 'Parole Auto',
+                'recent-signs': 'Signes Récents',
+                'no-signs': 'Aucun signe détecté pour le moment',
+                'start-signing': 'Commencer à Signer',
+                'pause-camera': 'Pause Caméra',
+                'clear-conversation': 'Effacer la Conversation',
+                'tips': 'Conseils',
+                'tip-text': 'Assurez-vous que vos mains sont clairement visibles et bien éclairées pour la meilleure reconnaissance.',
+                'select-camera': 'Sélectionner une Caméra'
+            },
+            es: {
+                'live': 'En Directo',
+                'creator-mode': 'Modo Creador',
+                'camera': 'Cámara',
+                'site-language': 'Idioma del Sitio',
+                'account': 'Cuenta',
+                'sign-out': 'Cerrar Sesión',
+                'live-recognition': 'Reconocimiento en Directo',
+                'current-sign': 'Seña Actual',
+                'waiting': 'Esperando...',
+                'audio-control': 'Control de Audio',
+                'speak-last-sign': 'Hablar Última Seña',
+                'auto-speak': 'Habla Automática',
+                'recent-signs': 'Señas Recientes',
+                'no-signs': 'Sin señas detectadas aún',
+                'start-signing': 'Comenzar Firma',
+                'pause-camera': 'Pausar Cámara',
+                'clear-conversation': 'Borrar Conversación',
+                'tips': 'Consejos',
+                'tip-text': 'Asegúrese de que sus manos sean claramente visibles y bien iluminadas para el mejor reconocimiento.',
+                'select-camera': 'Seleccionar Cámara'
+            }
+        };
+
+        // Small helper translations for ON/OFF used by dynamic controls
+        Object.keys(translations).forEach(lang => {
+            const t = translations[lang];
+            t['on'] = (lang === 'ar') ? 'تشغيل' : (lang === 'fr' ? 'ON' : (lang === 'es' ? 'ON' : 'ON'));
+            t['off'] = (lang === 'ar') ? 'إيقاف' : (lang === 'fr' ? 'OFF' : (lang === 'es' ? 'OFF' : 'OFF'));
+        });
+
+        // Get current language from localStorage or default to English
+        function getCurrentLanguage() {
+            return localStorage.getItem('siteLanguage') || 'en';
+        }
+
+        // Set current language
+        function setLanguage(lang) {
+            localStorage.setItem('siteLanguage', lang);
+            applyTranslations(lang);
+        }
+
+        // Apply translations to the page
+        function applyTranslations(lang) {
+            const langData = translations[lang];
+            if (!langData) return;
+
+            // Translate all elements with data-translate attribute
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.getAttribute('data-translate');
+                if (langData[key]) {
+                    el.textContent = langData[key];
+                }
+            });
+
+            // Set HTML lang attribute
+            document.documentElement.lang = lang;
+
+            // Set text direction for Arabic
+            if (lang === 'ar') {
+                document.documentElement.dir = 'rtl';
+                document.body.style.direction = 'rtl';
+            } else {
+                document.documentElement.dir = 'ltr';
+                document.body.style.direction = 'ltr';
+            }
+        }
+
+        // Apply saved language on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedLang = getCurrentLanguage();
+            applyTranslations(savedLang);
+            // Notify other scripts about current site language so dynamic UI can re-render
+            window.dispatchEvent(new CustomEvent('siteLanguageChanged', { detail: savedLang }));
+
+            // Site Language Modal Handler
+            const siteLanguageBtn = document.getElementById('siteLanguageBtn');
+            const siteLanguageModal = document.getElementById('siteLanguageModal');
+            const siteLanguageClose = document.getElementById('siteLanguageClose');
+            const languageOptions = document.querySelectorAll('.language-option');
+
+            if (siteLanguageBtn) {
+                siteLanguageBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    siteLanguageModal.classList.add('show');
+                });
+            }
+
+            if (siteLanguageClose) {
+                siteLanguageClose.addEventListener('click', () => {
+                    siteLanguageModal.classList.remove('show');
+                });
+            }
+
+            languageOptions.forEach(button => {
+                button.addEventListener('click', () => {
+                    const lang = button.getAttribute('data-lang');
+                    setLanguage(lang);
+                    siteLanguageModal.classList.remove('show');
+                });
+            });
+
+            // Close modal when clicking outside
+            window.addEventListener('click', (e) => {
+                if (e.target === siteLanguageModal) {
+                    siteLanguageModal.classList.remove('show');
+                }
+            });
+        });
+    </script>
+
+
+</body>
+</html>

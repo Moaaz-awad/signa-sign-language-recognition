@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>signa - Account</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='creator.css') }}">
+</head>
+<body class="account-page">
+    <div class="dashboard-wrapper">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="{{ url_for('static', filename='signa-logo.png') }}" alt="Signa Logo" class="sidebar-logo">
+                <span class="brand-tagline">Where signs become speech.</span>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item">
+                    <i class="fa-solid fa-video"></i>
+                    <span data-translate="live">Live</span>
+                </a>
+                <a href="/creator" class="nav-item">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span data-translate="creator-mode">Creator Mode</span>
+                </a>
+                <button id="cameraBtn" class="nav-item btn-camera">
+                    <i class="fa-solid fa-camera"></i>
+                    <span data-translate="camera">Camera</span>
+                </button>
+                <button id="siteLanguageBtn" class="nav-item btn-language">
+                    <i class="fa-solid fa-globe"></i>
+                    <span data-translate="site-language">Site Language</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <a href="/account" class="nav-item active">
+                    <i class="fa-solid fa-user"></i>
+                    <span data-translate="account">Account</span>
+                </a>
+                <a href="/logout" class="nav-item" style="color:#dc3545;">
+                    <i class="fa-solid fa-arrow-right-from-bracket" style="color:#dc3545;"></i>
+                    <span data-translate="sign-out">Sign Out</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="dashboard-container">
+            <div class="page-header">
+                <h1>Account Settings</h1>
+            </div>
+
+            <div class="account-grid">
+                <div class="account-card">
+                    <h3>Change Name</h3>
+                    <form id="nameForm">
+                        <div class="form-group">
+                            <label for="newName">New Name</label>
+                            <input type="text" id="newName" name="newName" value="{{ username }}" required>
+                        </div>
+                        <button type="submit" class="btn-start" style="width:100%; justify-content:center;">Save Name</button>
+                    </form>
+                    <div id="nameMessage" class="account-message"></div>
+                </div>
+
+                <div class="account-card">
+                    <h3>Change Password</h3>
+                    <form id="passwordForm">
+                        <div class="form-group">
+                            <label for="currentPassword">Current Password</label>
+                            <input type="password" id="currentPassword" name="currentPassword" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="newPassword">New Password</label>
+                            <input type="password" id="newPassword" name="newPassword" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="confirmPassword">Confirm New Password</label>
+                            <input type="password" id="confirmPassword" name="confirmPassword" required>
+                        </div>
+                        <button type="submit" class="btn-start" style="width:100%; justify-content:center;">Save Password</button>
+                    </form>
+                    <div id="passwordMessage" class="account-message"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const nameForm = document.getElementById('nameForm');
+        const passwordForm = document.getElementById('passwordForm');
+        const nameMessage = document.getElementById('nameMessage');
+        const passwordMessage = document.getElementById('passwordMessage');
+
+        document.querySelectorAll('a[href^="/"]').forEach((link) => {
+            link.addEventListener('click', (event) => {
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
+                const href = link.getAttribute('href');
+                if (!href || href === window.location.pathname) return;
+                event.preventDefault();
+                if (document.body.classList.contains('page-exit')) return;
+                document.body.classList.add('page-exit');
+                setTimeout(() => { window.location.href = href; }, 360);
+            });
+        });
+
+        function setMessage(element, message, isError) {
+            element.textContent = message;
+            element.className = isError ? 'account-message error' : 'account-message success';
+        }
+
+        nameForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const newName = document.getElementById('newName').value.trim();
+            setMessage(nameMessage, '', false);
+            try {
+                const response = await fetch('/api/account/update-name', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ new_name: newName })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) { setMessage(nameMessage, data.message || 'Could not update name.', true); return; }
+                setMessage(nameMessage, 'Name updated successfully.', false);
+            } catch (error) {
+                setMessage(nameMessage, 'An error occurred while updating the name.', true);
+            }
+        });
+
+        passwordForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            setMessage(passwordMessage, '', false);
+            try {
+                const response = await fetch('/api/account/update-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) { setMessage(passwordMessage, data.message || 'Could not update password.', true); return; }
+                passwordForm.reset();
+                setMessage(passwordMessage, 'Password updated successfully. Use it in your next sign in.', false);
+            } catch (error) {
+                setMessage(passwordMessage, 'An error occurred while updating the password.', true);
+            }
+        });
+    </script>
+
+    <!-- Camera Selection Modal -->
+    <div id="cameraModal" class="camera-modal">
+        <div class="camera-modal-content">
+            <div class="camera-modal-header">
+                <h2><i class="fa-solid fa-video"></i> Select Camera</h2>
+                <button class="camera-modal-close" id="cameraSelectorClose" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="camera-modal-body">
+                <div id="cameraList" class="camera-list">
+                    <div class="loading">
+                        <i class="fa-solid fa-spinner"></i> Loading cameras...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Site Language Modal -->
+    <div id="siteLanguageModal" class="camera-modal">
+        <div class="camera-modal-content">
+            <div class="camera-modal-header">
+                <h2><i class="fa-solid fa-globe"></i> Site Language</h2>
+                <button class="camera-modal-close" id="siteLanguageClose" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="camera-modal-body">
+                <div class="language-options">
+                    <button class="language-option" data-lang="en">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">English</span>
+                    </button>
+                    <button class="language-option" data-lang="ar">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">العربية</span>
+                    </button>
+                    <button class="language-option" data-lang="fr">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">Français</span>
+                    </button>
+                    <button class="language-option" data-lang="es">
+                        <span class="lang-flag">🌐</span>
+                        <span class="lang-name">Español</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='camera-selector.js') }}"></script>
+
+    <!-- Site Language Handler -->
+    <script>
+        // Site language translations
+        const translations = {
+            en: {
+                'live': 'Live',
+                'creator-mode': 'Creator Mode',
+                'camera': 'Camera',
+                'site-language': 'Site Language',
+                'account': 'Account',
+                'sign-out': 'Sign Out'
+            },
+            ar: {
+                'live': 'مباشر',
+                'creator-mode': 'وضع المبدع',
+                'camera': 'الكاميرا',
+                'site-language': 'لغة الموقع',
+                'account': 'الحساب',
+                'sign-out': 'تسجيل الخروج'
+            },
+            fr: {
+                'live': 'En Direct',
+                'creator-mode': 'Mode Créateur',
+                'camera': 'Caméra',
+                'site-language': 'Langue du Site',
+                'account': 'Compte',
+                'sign-out': 'Déconnexion'
+            },
+            es: {
+                'live': 'En Directo',
+                'creator-mode': 'Modo Creador',
+                'camera': 'Cámara',
+                'site-language': 'Idioma del Sitio',
+                'account': 'Cuenta',
+                'sign-out': 'Cerrar Sesión'
+            }
+        };
+
+        // Get current language from localStorage or default to English
+        function getCurrentLanguage() {
+            return localStorage.getItem('siteLanguage') || 'en';
+        }
+
+        // Set current language
+        function setLanguage(lang) {
+            localStorage.setItem('siteLanguage', lang);
+            applyTranslations(lang);
+        }
+
+        // Apply translations to the page
+        function applyTranslations(lang) {
+            const langData = translations[lang];
+            if (!langData) return;
+
+            // Translate all elements with data-translate attribute
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.getAttribute('data-translate');
+                if (langData[key]) {
+                    el.textContent = langData[key];
+                }
+            });
+
+            // Set HTML lang attribute
+            document.documentElement.lang = lang;
+
+            // Set text direction for Arabic
+            if (lang === 'ar') {
+                document.documentElement.dir = 'rtl';
+                document.body.style.direction = 'rtl';
+            } else {
+                document.documentElement.dir = 'ltr';
+                document.body.style.direction = 'ltr';
+            }
+        }
+
+        // Apply saved language on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedLang = getCurrentLanguage();
+            applyTranslations(savedLang);
+
+            // Site Language Modal Handler
+            const siteLanguageBtn = document.getElementById('siteLanguageBtn');
+            const siteLanguageModal = document.getElementById('siteLanguageModal');
+            const siteLanguageClose = document.getElementById('siteLanguageClose');
+            const languageOptions = document.querySelectorAll('.language-option');
+
+            if (siteLanguageBtn) {
+                siteLanguageBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    siteLanguageModal.classList.add('show');
+                });
+            }
+
+            if (siteLanguageClose) {
+                siteLanguageClose.addEventListener('click', () => {
+                    siteLanguageModal.classList.remove('show');
+                });
+            }
+
+            languageOptions.forEach(button => {
+                button.addEventListener('click', () => {
+                    const lang = button.getAttribute('data-lang');
+                    setLanguage(lang);
+                    siteLanguageModal.classList.remove('show');
+                });
+            });
+
+            // Close modal when clicking outside
+            window.addEventListener('click', (e) => {
+                if (e.target === siteLanguageModal) {
+                    siteLanguageModal.classList.remove('show');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
